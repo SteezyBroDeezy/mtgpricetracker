@@ -5184,7 +5184,13 @@
             renderSets(filtered);
         }
         document.getElementById('setSearch')?.addEventListener('input',e=>{const q=e.target.value.toLowerCase();renderSets(State.sets.filter(s=>s.name.toLowerCase().includes(q)||s.code.includes(q)), true);});
-        async function openSetView(code){
+        // reprintsOnly: true when opened via a "View N Reprints" shortcut
+        // (spoiler dashboard) — pre-checks the Reprints Only toggle so the
+        // grid comes up already filtered instead of making the user find
+        // and click it themselves. Explicitly reset to false on every other
+        // path, so a lingering checked state from a previous set doesn't
+        // silently filter the next one.
+        async function openSetView(code, reprintsOnly = false){
             State.currentSet=code;
             document.getElementById('setsList').style.display='none';
             document.getElementById('recentSetsPreview').style.display='none';
@@ -5243,6 +5249,8 @@
                     }
                 }
             } catch(e) { State.currentSetFamilyCodes = [code]; }
+            const reprintsToggle = document.getElementById('setReprintsOnly');
+            if (reprintsToggle) reprintsToggle.checked = !!reprintsOnly;
             // Reset sub-set focus whenever a new set is opened, then render chips
             State.currentSubsetFocus = '';
             renderSubsetChips(code);
@@ -6298,8 +6306,9 @@
                         </div>
                         ${r.expectedCards > 0 ? `<div class="spoiler-progress"><div class="spoiler-progress-bar" style="width:${progressPct}%"></div></div>` : ''}
                         ${cards.length ? `<div style="padding:0.5rem 1rem 0.25rem;">${cardRows}</div>` : ''}
-                        <div style="margin:0.5rem 0 0.75rem;text-align:center;">
+                        <div style="margin:0.5rem 0 0.75rem;text-align:center;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
                             <button class="btn btn-secondary" onclick="event.stopPropagation();switchPage('browse');openSetView('${r.code}');" style="font-size:0.75rem;padding:0.35rem 1rem;">View All ${r.currentCount} Spoilers →</button>
+                            ${r.reprintCount > 0 ? `<button class="btn btn-secondary" onclick="event.stopPropagation();switchPage('browse');openSetView('${r.code}', true);" style="font-size:0.75rem;padding:0.35rem 1rem;color:var(--accent-secondary);">🔄 View ${r.reprintCount} Reprints →</button>` : ''}
                         </div>
                     </div>`;
                 }).join('');
@@ -6315,7 +6324,7 @@
                             <div style="font-weight:600;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.name}</div>
                             <div style="font-size:0.7rem;color:var(--text-muted);display:flex;gap:0.5rem;">
                                 <span>${r.currentCount} cards</span>
-                                ${r.reprintCount > 0 ? `<span style="color:var(--accent-secondary);">🔄 ${r.reprintCount}</span>` : ''}
+                                ${r.reprintCount > 0 ? `<span style="color:var(--accent-secondary);text-decoration:underline;" onclick="event.stopPropagation();switchPage('browse');openSetView('${r.code}', true);">🔄 ${r.reprintCount}</span>` : ''}
                                 ${r.countDelta > 0 ? `<span style="color:var(--accent-green);">+${r.countDelta} new</span>` : ''}
                             </div>
                         </div>
@@ -6451,7 +6460,7 @@
 
                 if (!reprints.length) {
                     html += `<div class="category-mover-card" style="display:block;border-color:rgba(255,255,255,0.05);opacity:0.6;">
-                        <div class="category-mover-header" onclick="switchPage('browse');openSetView('${s.code}');" title="View full set" style="display:flex;align-items:center;gap:0.5rem;">
+                        <div class="category-mover-header" onclick="switchPage('browse');openSetView('${s.code}', true);" title="View full set" style="display:flex;align-items:center;gap:0.5rem;">
                             <span>💰</span>
                             <span style="flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.name}</span>
                             <span style="font-size:0.7rem;opacity:0.7;color:var(--accent-primary);white-space:nowrap;">View All →</span>
@@ -6476,7 +6485,7 @@
                 const totalReprints = d.total_cards || reprints.length;
 
                 html += `<div class="category-mover-card" style="display:block;border-color:rgba(0,255,136,0.2);">
-                    <div class="category-mover-header" onclick="switchPage('browse');openSetView('${s.code}');" title="View full set" style="display:flex;align-items:center;gap:0.5rem;">
+                    <div class="category-mover-header" onclick="switchPage('browse');openSetView('${s.code}', true);" title="View full set" style="display:flex;align-items:center;gap:0.5rem;">
                         <span>💰</span>
                         <span style="flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.name}</span>
                         <span style="font-size:0.7rem;opacity:0.7;color:var(--accent-primary);white-space:nowrap;">View All →</span>
@@ -6507,7 +6516,7 @@
                     const top3 = filtered.slice(0, 3);
                     if (!top3.length) continue;
                     mobileHtml += `<div style="padding:0.5rem;background:var(--bg-tertiary);border-radius:var(--radius-sm);border-left:3px solid var(--accent-green);">
-                        <div style="font-weight:600;font-size:0.8rem;margin-bottom:0.3rem;" onclick="switchPage('browse');openSetView('${s.code}');">${s.name} <span style="font-size:0.65rem;color:var(--accent-green);">🔄 ${d.total_cards||top3.length}</span></div>
+                        <div style="font-weight:600;font-size:0.8rem;margin-bottom:0.3rem;" onclick="switchPage('browse');openSetView('${s.code}', true);">${s.name} <span style="font-size:0.65rem;color:var(--accent-green);">🔄 ${d.total_cards||top3.length}</span></div>
                         ${top3.map(c => {const pr=getPrice(c);return `<div onclick="openCardDetail('${c.id}')" style="display:flex;justify-content:space-between;font-size:0.75rem;padding:0.15rem 0;cursor:pointer;"><span style="color:var(--text-secondary);">${c.name}</span><span style="color:var(--accent-gold);">${pr.val}</span></div>`;}).join('')}
                     </div>`;
                 }
